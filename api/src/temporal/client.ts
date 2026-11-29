@@ -21,3 +21,8 @@ export function getTemporalClient(): Promise<Client> {
   }
   return clientPromise;
 }
+
+// Tests only: substitute a fake client (see sealing.test.ts).
+export function setTemporalClientForTests(client: Client): void {
+  clientPromise = Promise.resolve(client);
+}

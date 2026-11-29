@@ -518,3 +518,23 @@ export const profileShares = pgTable(
     check("profile_shares_status_check", sql`${t.status} in ('open','claimed','revoked')`),
   ],
 );
+
+// Short-lived, encrypted hand-off store for Temporal payloads (2026-11-28).
+// Every route used to pass its request body into a workflow and get its
+// response body back as the workflow result, so Temporal's history (its own
+// Postgres, readable in the Temporal UI) held passwords, tokens, presigned
+// URLs and tenant PII. Now the api seals the request here and passes only the
+// row id; the worker's activity opens it, runs, seals its result and returns
+// that row id; the api opens the result and deletes both rows. ciphertext is
+// AES-256-GCM (key derived from JWT_SECRET, row id as AAD) so a nightly DB
+// backup that happens to catch an in-flight row still holds no plaintext.
+// See src/temporal/vault.ts.
+export const temporalPayloads = pgTable(
+  "temporal_payloads",
+  {
+    id: uuid("id").primaryKey(),
+    ciphertext: text("ciphertext").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("idx_temporal_payloads_expires").on(t.expiresAt)],
+);

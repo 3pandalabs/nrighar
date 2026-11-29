@@ -117,7 +117,7 @@ An owner opens a **listing** on one of their properties to invite competing tena
 
 ## KYC verification (automated, async)
 
-Any `docType: 'kyc'` document created via `POST /documents`, `POST /tenant-documents`, or `POST /tenant-intake/:token` triggers a Temporal child workflow (`kycVerificationWorkflow`) that reads the file, extracts PAN/Aadhaar/passport fields with a vision-capable Claude model, and writes one `kyc_verifications` row. It runs *after* the create request already returned, so poll the `kyc-verification` GET route rather than expecting a result inline.
+Any `docType: 'kyc'` document created via `POST /documents`, `POST /tenant-documents`, or `POST /tenant-intake/:token` triggers a Temporal child workflow (`kycVerificationWorkflow`) that reads the file, extracts PAN/Aadhaar/passport fields with a vision-capable Claude model, and writes one `kyc_verifications` row. It runs *after* the create request already returned, so poll the `kyc-verification` GET route rather than expecting a result inline. The child workflow's input is IDs only (`documentSource`, `documentId`, owner/tenant ids); a single `verifyKycDocument` activity reads the file, extracts, checks and persists, and returns only `{ id, status }`, so extracted ID-document fields never enter Temporal history.
 
 `kyc_verifications.status`: `manual_review` (needs a human look — quality issue, missing field, or no official-provider check configured yet), `rejected` (not a recognizable PAN/Aadhaar/passport), `verified` (extraction clean AND an official provider check passed — currently unreachable, see below), `failed` (extraction itself errored, e.g. `ANTHROPIC_API_KEY` unset on the worker).
 

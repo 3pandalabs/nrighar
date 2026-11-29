@@ -3,6 +3,8 @@ import type { FastifyReply } from "fastify";
 import { getTemporalClient } from "./client.js";
 import { temporalEnv } from "./env.js";
 import { toHttpFailure } from "./errors.js";
+import { isSealedRef, type SealedRef } from "./sealed.js";
+import { discard, seal, unseal } from "./vault.js";
 
 export interface HttpFailure {
   status: number;
@@ -14,15 +16,27 @@ export interface HttpFailure {
 // { status, body } pair the caller can reply with directly. A short
 // workflowExecutionTimeout means a dead worker/Temporal server fails the HTTP
 // request fast instead of hanging it indefinitely.
-export async function runWorkflow<T>(workflowType: string, args: unknown[]): Promise<T> {
+//
+// IDs-only payloads: the request body never becomes a workflow argument and
+// the response never becomes a workflow result. The input is sealed into the
+// encrypted temporal_payloads table and the workflow gets only that row's id;
+// the workflow returns the id of the sealed response, opened here. Both rows
+// are deleted before returning. See vault.ts and sealed.ts.
+export async function runWorkflow<T>(workflowType: string, args: [unknown]): Promise<T> {
+  let inputRef: SealedRef | undefined;
+  let resultRef: SealedRef | undefined;
   try {
+    inputRef = await seal(args[0]);
     const client = await getTemporalClient();
-    return await client.workflow.execute(workflowType, {
+    const result: unknown = await client.workflow.execute(workflowType, {
       taskQueue: temporalEnv.taskQueue,
       workflowId: `${workflowType}-${randomUUID()}`,
       workflowExecutionTimeout: "20 seconds",
-      args,
+      args: [inputRef],
     });
+    if (!isSealedRef(result)) throw new Error("workflow returned an unsealed result");
+    resultRef = result;
+    return await unseal<T>(resultRef);
   } catch (err) {
     // getTemporalClient() itself can throw (e.g. a stale TEMPORAL_ADDRESS
     // failing to connect) — that used to happen outside this try/catch, so
@@ -32,6 +46,9 @@ export async function runWorkflow<T>(workflowType: string, args: unknown[]): Pro
     // failure path — connection or workflow — goes through the same
     // fallback-to-500 handling in toHttpFailure().
     throw toHttpFailure(err);
+  } finally {
+    // Best effort: anything left behind expires and is purged daily.
+    await discard(inputRef, resultRef).catch(() => {});
   }
 }
 
@@ -40,7 +57,7 @@ export async function runWorkflow<T>(workflowType: string, args: unknown[]): Pro
 export async function sendWorkflow<T>(
   reply: FastifyReply,
   workflowType: string,
-  args: unknown[],
+  args: [unknown],
   successStatus = 200,
 ): Promise<FastifyReply> {
   try {

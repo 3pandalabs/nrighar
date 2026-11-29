@@ -1,9 +1,8 @@
 import { proxyActivities } from "@temporalio/workflow";
 import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
-const { signupActivity, loginActivity, refreshActivity, logoutActivity, getMeActivity } = proxyActivities<
-  typeof activities
->({
+const { signupActivity, loginActivity, refreshActivity, logoutActivity, getMeActivity } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
@@ -16,12 +15,12 @@ const { signupActivity, loginActivity, refreshActivity, logoutActivity, getMeAct
 // 15s, not more: runWorkflow.ts caps every workflow execution at 20 seconds, so
 // an activity timeout above that could never fire — the workflow would die
 // first and the caller would get a 500 instead of a clean failure.
-const { requestPasswordResetActivity } = proxyActivities<typeof activities>({
+const { requestPasswordResetActivity } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "15 seconds",
   retry: { maximumAttempts: 1 },
 });
 
-const { resetPasswordActivity } = proxyActivities<typeof activities>({
+const { resetPasswordActivity } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   // Not idempotent: it burns the token, so a retry after a partial failure
   // would report "invalid_or_expired_token" for a reset that actually worked.
@@ -36,15 +35,13 @@ const { purgeExpiredSessionsActivity } = proxyActivities<typeof activities>({
   retry: { maximumAttempts: 3 },
 });
 
-export const signupWorkflow = (input: Parameters<typeof signupActivity>[0]) => signupActivity(input);
-export const loginWorkflow = (input: Parameters<typeof loginActivity>[0]) => loginActivity(input);
-export const refreshWorkflow = (input: Parameters<typeof refreshActivity>[0]) => refreshActivity(input);
-export const logoutWorkflow = (input: Parameters<typeof logoutActivity>[0]) => logoutActivity(input);
-export const getMeWorkflow = (input: Parameters<typeof getMeActivity>[0]) => getMeActivity(input);
-export const requestPasswordResetWorkflow = (input: Parameters<typeof requestPasswordResetActivity>[0]) =>
-  requestPasswordResetActivity(input);
-export const resetPasswordWorkflow = (input: Parameters<typeof resetPasswordActivity>[0]) =>
-  resetPasswordActivity(input);
+export const signupWorkflow = async (input: SealedRef) => toWorkflowResult(await signupActivity(input));
+export const loginWorkflow = async (input: SealedRef) => toWorkflowResult(await loginActivity(input));
+export const refreshWorkflow = async (input: SealedRef) => toWorkflowResult(await refreshActivity(input));
+export const logoutWorkflow = async (input: SealedRef) => toWorkflowResult(await logoutActivity(input));
+export const getMeWorkflow = async (input: SealedRef) => toWorkflowResult(await getMeActivity(input));
+export const requestPasswordResetWorkflow = async (input: SealedRef) => toWorkflowResult(await requestPasswordResetActivity(input));
+export const resetPasswordWorkflow = async (input: SealedRef) => toWorkflowResult(await resetPasswordActivity(input));
 
 // Started by a daily Temporal schedule (see ../schedules.ts), never by a route.
 export const purgeExpiredSessionsWorkflow = () => purgeExpiredSessionsActivity();

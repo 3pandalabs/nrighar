@@ -1,5 +1,5 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
 const {
   submitApplication,
@@ -9,22 +9,15 @@ const {
   decideApplication,
   listApplicationMessages,
   sendApplicationMessage,
-} = proxyActivities<typeof activities>({
+} = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const submitApplicationWorkflow = (input: Parameters<typeof submitApplication>[0]) =>
-  submitApplication(input);
-export const listOwnApplicationsWorkflow = (input: Parameters<typeof listOwnApplications>[0]) =>
-  listOwnApplications(input);
-export const getListingApplicationsWorkflow = (input: Parameters<typeof getListingApplications>[0]) =>
-  getListingApplications(input);
-export const requestKycForApplicationWorkflow = (input: Parameters<typeof requestKycForApplication>[0]) =>
-  requestKycForApplication(input);
-export const decideApplicationWorkflow = (input: Parameters<typeof decideApplication>[0]) =>
-  decideApplication(input);
-export const listApplicationMessagesWorkflow = (input: Parameters<typeof listApplicationMessages>[0]) =>
-  listApplicationMessages(input);
-export const sendApplicationMessageWorkflow = (input: Parameters<typeof sendApplicationMessage>[0]) =>
-  sendApplicationMessage(input);
+export const submitApplicationWorkflow = async (input: SealedRef) => toWorkflowResult(await submitApplication(input));
+export const listOwnApplicationsWorkflow = async (input: SealedRef) => toWorkflowResult(await listOwnApplications(input));
+export const getListingApplicationsWorkflow = async (input: SealedRef) => toWorkflowResult(await getListingApplications(input));
+export const requestKycForApplicationWorkflow = async (input: SealedRef) => toWorkflowResult(await requestKycForApplication(input));
+export const decideApplicationWorkflow = async (input: SealedRef) => toWorkflowResult(await decideApplication(input));
+export const listApplicationMessagesWorkflow = async (input: SealedRef) => toWorkflowResult(await listApplicationMessages(input));
+export const sendApplicationMessageWorkflow = async (input: SealedRef) => toWorkflowResult(await sendApplicationMessage(input));

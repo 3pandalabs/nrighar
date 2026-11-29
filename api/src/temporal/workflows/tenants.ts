@@ -1,13 +1,13 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
-const { listTenants, createTenant, getTenant, updateTenant, deleteTenant } = proxyActivities<typeof activities>({
+const { listTenants, createTenant, getTenant, updateTenant, deleteTenant } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const listTenantsWorkflow = (input: Parameters<typeof listTenants>[0]) => listTenants(input);
-export const createTenantWorkflow = (input: Parameters<typeof createTenant>[0]) => createTenant(input);
-export const getTenantWorkflow = (input: Parameters<typeof getTenant>[0]) => getTenant(input);
-export const updateTenantWorkflow = (input: Parameters<typeof updateTenant>[0]) => updateTenant(input);
-export const deleteTenantWorkflow = (input: Parameters<typeof deleteTenant>[0]) => deleteTenant(input);
+export const listTenantsWorkflow = async (input: SealedRef) => toWorkflowResult(await listTenants(input));
+export const createTenantWorkflow = async (input: SealedRef) => toWorkflowResult(await createTenant(input));
+export const getTenantWorkflow = async (input: SealedRef) => toWorkflowResult(await getTenant(input));
+export const updateTenantWorkflow = async (input: SealedRef) => toWorkflowResult(await updateTenant(input));
+export const deleteTenantWorkflow = async (input: SealedRef) => toWorkflowResult(await deleteTenant(input));
