@@ -4,6 +4,7 @@ import { NativeConnection, Worker } from "@temporalio/worker";
 import * as activities from "./activities/index.js";
 import { temporalEnv } from "./env.js";
 import { ensureSchedules } from "./schedules.js";
+import { sealActivities } from "./sealActivities.js";
 
 // Temporal's workflow bundler reads workflows/index.ts/.js straight off disk,
 // independent of how this file itself is being run. Match the extension of
@@ -20,7 +21,9 @@ async function run() {
       namespace: temporalEnv.namespace,
       taskQueue: temporalEnv.taskQueue,
       workflowsPath,
-      activities,
+      // Request-serving activities take and return only sealed refs, so no
+      // request or response body reaches Temporal history (sealActivities.ts).
+      activities: sealActivities(activities),
     });
     // Before run(), so a schedule that fires immediately finds a worker about
     // to poll — and after Worker.create(), so a bundling/registration error

@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from "../../auth/password.js";
 import { generateRefreshSecret, parseRefreshToken, REFRESH_TOKEN_TTL_MS, signAccessToken } from "../../auth/jwt.js";
 import { sendMail } from "../../lib/mailer.js";
 import { buildPasswordResetEmail } from "../../lib/emails/passwordReset.js";
+import { purgeExpiredSealed } from "../vault.js";
 import { notifyNewUser } from "../../lib/newUserAlert.js";
 
 async function issueSession(userId: string, role: "owner" | "tenant") {
@@ -121,7 +122,11 @@ export async function purgeExpiredSessionsActivity() {
   const result = await db.execute(sql`delete from sessions where expires_at < now()`);
   const deleted = result.rowCount ?? 0;
   console.log(`purgeExpiredSessions: deleted ${deleted} expired session row(s)`);
-  return { deleted };
+  // Same daily housekeeping run: sealed Temporal payloads an api crash left
+  // behind (normally the api deletes them as each request finishes).
+  const sealedDeleted = await purgeExpiredSealed();
+  if (sealedDeleted) console.log(`purgeExpiredSessions: deleted ${sealedDeleted} expired sealed payload row(s)`);
+  return { deleted, sealedDeleted };
 }
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;

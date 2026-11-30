@@ -1,27 +1,20 @@
-import { proxyActivities, startChild } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
-import { kycVerificationWorkflow } from "./kyc.js";
+import { proxyActivities } from "@temporalio/workflow";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
+import { startKycChildren } from "./kycChildren.js";
 
-const { listDocuments, createDocument, deleteDocument } = proxyActivities<typeof activities>({
+const { listDocuments, createDocument, deleteDocument } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const listDocumentsWorkflow = (input: Parameters<typeof listDocuments>[0]) => listDocuments(input);
+export const listDocumentsWorkflow = async (input: SealedRef) => toWorkflowResult(await listDocuments(input));
 
-export const createDocumentWorkflow = async (input: Parameters<typeof createDocument>[0]) => {
-  const row = await createDocument(input);
-  // Fire-and-forget: ABANDON so the child keeps running (and its result
-  // lands in kyc_verifications) even after this workflow returns the
-  // create response to the HTTP caller.
-  if (row.docType === "kyc") {
-    await startChild(kycVerificationWorkflow, {
-      workflowId: `kyc-verify-document-${row.id}`,
-      args: [{ documentSource: "document", documentId: row.id, storagePath: row.storagePath, ownerId: row.ownerId }],
-      parentClosePolicy: "ABANDON",
-    });
-  }
-  return row;
+// A kyc-typed document starts a fire-and-forget verification child. The
+// activity reports which (IDs only); the row itself stays sealed.
+export const createDocumentWorkflow = async (input: SealedRef) => {
+  const out = await createDocument(input);
+  await startKycChildren(out.kyc);
+  return toWorkflowResult(out);
 };
 
-export const deleteDocumentWorkflow = (input: Parameters<typeof deleteDocument>[0]) => deleteDocument(input);
+export const deleteDocumentWorkflow = async (input: SealedRef) => toWorkflowResult(await deleteDocument(input));

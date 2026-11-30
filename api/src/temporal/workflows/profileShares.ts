@@ -1,19 +1,14 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
 const { listProfileShares, createProfileShare, previewProfileShare, claimProfileShare, revokeProfileShare } =
-  proxyActivities<typeof activities>({
+  proxyActivities<SealedActivities>({
     startToCloseTimeout: "10 seconds",
     retry: { maximumAttempts: 3 },
   });
 
-export const listProfileSharesWorkflow = (input: Parameters<typeof listProfileShares>[0]) =>
-  listProfileShares(input);
-export const createProfileShareWorkflow = (input: Parameters<typeof createProfileShare>[0]) =>
-  createProfileShare(input);
-export const previewProfileShareWorkflow = (input: Parameters<typeof previewProfileShare>[0]) =>
-  previewProfileShare(input);
-export const claimProfileShareWorkflow = (input: Parameters<typeof claimProfileShare>[0]) =>
-  claimProfileShare(input);
-export const revokeProfileShareWorkflow = (input: Parameters<typeof revokeProfileShare>[0]) =>
-  revokeProfileShare(input);
+export const listProfileSharesWorkflow = async (input: SealedRef) => toWorkflowResult(await listProfileShares(input));
+export const createProfileShareWorkflow = async (input: SealedRef) => toWorkflowResult(await createProfileShare(input));
+export const previewProfileShareWorkflow = async (input: SealedRef) => toWorkflowResult(await previewProfileShare(input));
+export const claimProfileShareWorkflow = async (input: SealedRef) => toWorkflowResult(await claimProfileShare(input));
+export const revokeProfileShareWorkflow = async (input: SealedRef) => toWorkflowResult(await revokeProfileShare(input));

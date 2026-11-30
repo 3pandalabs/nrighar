@@ -1,15 +1,13 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
-const { listIntakeLinks, createIntakeLink, getIntakeLink, acceptIntakeLink, deleteIntakeLink } = proxyActivities<
-  typeof activities
->({
+const { listIntakeLinks, createIntakeLink, getIntakeLink, acceptIntakeLink, deleteIntakeLink } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const listIntakeLinksWorkflow = (input: Parameters<typeof listIntakeLinks>[0]) => listIntakeLinks(input);
-export const createIntakeLinkWorkflow = (input: Parameters<typeof createIntakeLink>[0]) => createIntakeLink(input);
-export const getIntakeLinkWorkflow = (input: Parameters<typeof getIntakeLink>[0]) => getIntakeLink(input);
-export const acceptIntakeLinkWorkflow = (input: Parameters<typeof acceptIntakeLink>[0]) => acceptIntakeLink(input);
-export const deleteIntakeLinkWorkflow = (input: Parameters<typeof deleteIntakeLink>[0]) => deleteIntakeLink(input);
+export const listIntakeLinksWorkflow = async (input: SealedRef) => toWorkflowResult(await listIntakeLinks(input));
+export const createIntakeLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await createIntakeLink(input));
+export const getIntakeLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await getIntakeLink(input));
+export const acceptIntakeLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await acceptIntakeLink(input));
+export const deleteIntakeLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await deleteIntakeLink(input));

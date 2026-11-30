@@ -1,13 +1,13 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
-const { listLeases, createLease, getLease, updateLease, deleteLease } = proxyActivities<typeof activities>({
+const { listLeases, createLease, getLease, updateLease, deleteLease } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const listLeasesWorkflow = (input: Parameters<typeof listLeases>[0]) => listLeases(input);
-export const createLeaseWorkflow = (input: Parameters<typeof createLease>[0]) => createLease(input);
-export const getLeaseWorkflow = (input: Parameters<typeof getLease>[0]) => getLease(input);
-export const updateLeaseWorkflow = (input: Parameters<typeof updateLease>[0]) => updateLease(input);
-export const deleteLeaseWorkflow = (input: Parameters<typeof deleteLease>[0]) => deleteLease(input);
+export const listLeasesWorkflow = async (input: SealedRef) => toWorkflowResult(await listLeases(input));
+export const createLeaseWorkflow = async (input: SealedRef) => toWorkflowResult(await createLease(input));
+export const getLeaseWorkflow = async (input: SealedRef) => toWorkflowResult(await getLease(input));
+export const updateLeaseWorkflow = async (input: SealedRef) => toWorkflowResult(await updateLease(input));
+export const deleteLeaseWorkflow = async (input: SealedRef) => toWorkflowResult(await deleteLease(input));

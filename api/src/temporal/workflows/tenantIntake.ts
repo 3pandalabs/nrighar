@@ -1,28 +1,18 @@
-import { proxyActivities, startChild } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
-import { kycVerificationWorkflow } from "./kyc.js";
+import { proxyActivities } from "@temporalio/workflow";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
+import { startKycChildren } from "./kycChildren.js";
 
-const { validateIntakeLinkForSubmission, finalizeIntakeSubmission } = proxyActivities<typeof activities>({
+const { validateIntakeLinkForSubmission, finalizeIntakeSubmission } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const validateIntakeLinkForSubmissionWorkflow = (
-  input: Parameters<typeof validateIntakeLinkForSubmission>[0],
-) => validateIntakeLinkForSubmission(input);
+export const validateIntakeLinkForSubmissionWorkflow = async (input: SealedRef) => toWorkflowResult(await validateIntakeLinkForSubmission(input));
 
-export const finalizeIntakeSubmissionWorkflow = async (input: Parameters<typeof finalizeIntakeSubmission>[0]) => {
-  const result = await finalizeIntakeSubmission(input);
-  for (const doc of result.documents) {
-    await startChild(kycVerificationWorkflow, {
-      workflowId: `kyc-verify-document-${doc.id}`,
-      args: [
-        { documentSource: "document", documentId: doc.id, storagePath: doc.storagePath, ownerId: result.ownerId, tenantId: result.tenantId },
-      ],
-      parentClosePolicy: "ABANDON",
-    });
-  }
-  // Keep the anonymous caller's response shape unchanged — internal ids
-  // (tenantId, per-file storagePath) stay server-side.
-  return { ok: result.ok };
+// The activity seals only { ok } as the response; internal ids (tenantId,
+// per-file storage paths) never reach the anonymous caller or this history.
+export const finalizeIntakeSubmissionWorkflow = async (input: SealedRef) => {
+  const out = await finalizeIntakeSubmission(input);
+  await startKycChildren(out.kyc);
+  return toWorkflowResult(out);
 };

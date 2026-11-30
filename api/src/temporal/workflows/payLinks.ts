@@ -1,15 +1,13 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
-const { listPayLinks, createPayLink, getPayLink, openPayLink, claimPayLinkPaid } = proxyActivities<
-  typeof activities
->({
+const { listPayLinks, createPayLink, getPayLink, openPayLink, claimPayLinkPaid } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const listPayLinksWorkflow = (input: Parameters<typeof listPayLinks>[0]) => listPayLinks(input);
-export const createPayLinkWorkflow = (input: Parameters<typeof createPayLink>[0]) => createPayLink(input);
-export const getPayLinkWorkflow = (input: Parameters<typeof getPayLink>[0]) => getPayLink(input);
-export const openPayLinkWorkflow = (input: Parameters<typeof openPayLink>[0]) => openPayLink(input);
-export const claimPayLinkPaidWorkflow = (input: Parameters<typeof claimPayLinkPaid>[0]) => claimPayLinkPaid(input);
+export const listPayLinksWorkflow = async (input: SealedRef) => toWorkflowResult(await listPayLinks(input));
+export const createPayLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await createPayLink(input));
+export const getPayLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await getPayLink(input));
+export const openPayLinkWorkflow = async (input: SealedRef) => toWorkflowResult(await openPayLink(input));
+export const claimPayLinkPaidWorkflow = async (input: SealedRef) => toWorkflowResult(await claimPayLinkPaid(input));

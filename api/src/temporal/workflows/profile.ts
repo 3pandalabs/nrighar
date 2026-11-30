@@ -1,10 +1,10 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
-const { getProfile, updateProfile } = proxyActivities<typeof activities>({
+const { getProfile, updateProfile } = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const getProfileWorkflow = (input: Parameters<typeof getProfile>[0]) => getProfile(input);
-export const updateProfileWorkflow = (input: Parameters<typeof updateProfile>[0]) => updateProfile(input);
+export const getProfileWorkflow = async (input: SealedRef) => toWorkflowResult(await getProfile(input));
+export const updateProfileWorkflow = async (input: SealedRef) => toWorkflowResult(await updateProfile(input));

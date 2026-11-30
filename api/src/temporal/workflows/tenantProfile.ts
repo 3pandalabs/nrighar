@@ -1,37 +1,21 @@
-import { proxyActivities, startChild } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
-import { kycVerificationWorkflow } from "./kyc.js";
+import { proxyActivities } from "@temporalio/workflow";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
+import { startKycChildren } from "./kycChildren.js";
 
 const { getTenantProfile, updateTenantProfile, listTenantDocuments, createTenantDocument, deleteTenantDocument } =
-  proxyActivities<typeof activities>({
+  proxyActivities<SealedActivities>({
     startToCloseTimeout: "10 seconds",
     retry: { maximumAttempts: 3 },
   });
 
-export const getTenantProfileWorkflow = (input: Parameters<typeof getTenantProfile>[0]) => getTenantProfile(input);
-export const updateTenantProfileWorkflow = (input: Parameters<typeof updateTenantProfile>[0]) =>
-  updateTenantProfile(input);
-export const listTenantDocumentsWorkflow = (input: Parameters<typeof listTenantDocuments>[0]) =>
-  listTenantDocuments(input);
+export const getTenantProfileWorkflow = async (input: SealedRef) => toWorkflowResult(await getTenantProfile(input));
+export const updateTenantProfileWorkflow = async (input: SealedRef) => toWorkflowResult(await updateTenantProfile(input));
+export const listTenantDocumentsWorkflow = async (input: SealedRef) => toWorkflowResult(await listTenantDocuments(input));
 
-export const createTenantDocumentWorkflow = async (input: Parameters<typeof createTenantDocument>[0]) => {
-  const row = await createTenantDocument(input);
-  if (row.docType === "kyc") {
-    await startChild(kycVerificationWorkflow, {
-      workflowId: `kyc-verify-tenant-document-${row.id}`,
-      args: [
-        {
-          documentSource: "tenant_document",
-          documentId: row.id,
-          storagePath: row.storagePath,
-          tenantUserId: row.tenantUserId,
-        },
-      ],
-      parentClosePolicy: "ABANDON",
-    });
-  }
-  return row;
+export const createTenantDocumentWorkflow = async (input: SealedRef) => {
+  const out = await createTenantDocument(input);
+  await startKycChildren(out.kyc);
+  return toWorkflowResult(out);
 };
 
-export const deleteTenantDocumentWorkflow = (input: Parameters<typeof deleteTenantDocument>[0]) =>
-  deleteTenantDocument(input);
+export const deleteTenantDocumentWorkflow = async (input: SealedRef) => toWorkflowResult(await deleteTenantDocument(input));

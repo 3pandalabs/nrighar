@@ -1,21 +1,17 @@
 import { proxyActivities } from "@temporalio/workflow";
-import type * as activities from "../activities/index.js";
+import { toWorkflowResult, type SealedActivities, type SealedRef } from "../sealed.js";
 
 const {
   addPropertyPhotoActivity,
   listPropertyPhotosActivity,
   deletePropertyPhotoActivity,
   listListingPhotosActivity,
-} = proxyActivities<typeof activities>({
+} = proxyActivities<SealedActivities>({
   startToCloseTimeout: "10 seconds",
   retry: { maximumAttempts: 3 },
 });
 
-export const addPropertyPhotoWorkflow = (input: Parameters<typeof addPropertyPhotoActivity>[0]) =>
-  addPropertyPhotoActivity(input);
-export const listPropertyPhotosWorkflow = (input: Parameters<typeof listPropertyPhotosActivity>[0]) =>
-  listPropertyPhotosActivity(input);
-export const deletePropertyPhotoWorkflow = (input: Parameters<typeof deletePropertyPhotoActivity>[0]) =>
-  deletePropertyPhotoActivity(input);
-export const listListingPhotosWorkflow = (input: Parameters<typeof listListingPhotosActivity>[0]) =>
-  listListingPhotosActivity(input);
+export const addPropertyPhotoWorkflow = async (input: SealedRef) => toWorkflowResult(await addPropertyPhotoActivity(input));
+export const listPropertyPhotosWorkflow = async (input: SealedRef) => toWorkflowResult(await listPropertyPhotosActivity(input));
+export const deletePropertyPhotoWorkflow = async (input: SealedRef) => toWorkflowResult(await deletePropertyPhotoActivity(input));
+export const listListingPhotosWorkflow = async (input: SealedRef) => toWorkflowResult(await listListingPhotosActivity(input));
