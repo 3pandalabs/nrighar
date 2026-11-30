@@ -62,6 +62,12 @@ export default function RootLayout({
             <FollowUs />
             <span>&copy; 3PandaLabs LLC, USA.</span>
             <span className="flex items-center gap-4">
+              <Link href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-50">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-50">
+                Terms
+              </Link>
               <Link href="/contact" className="hover:text-zinc-900 dark:hover:text-zinc-50">
                 Contact us
               </Link>
