@@ -50,6 +50,13 @@
       "when": 1795927332558,
       "tag": "0006_temporal_payloads",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0007_referrals",
+      "breakpoints": true
     }
   ]
 }

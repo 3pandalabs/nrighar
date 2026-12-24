@@ -10,7 +10,7 @@ All error responses: `{ "error": "<code>" }` with a matching HTTP status. A reso
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| POST | `/auth/signup` | none | `{ email, password, role: 'owner'\|'tenant' }` | `201 { accessToken, refreshToken, user: { id, email, role } }` |
+| POST | `/auth/signup` | none | `{ email, password, role: 'owner'\|'tenant', ref?, deviceId? }` (referral, see below) | `201 { accessToken, refreshToken, user: { id, email, role } }` |
 | POST | `/auth/login` | none | `{ email, password }` | `200 { accessToken, refreshToken, user }` or `401 { error: 'invalid_credentials' }` |
 | POST | `/auth/refresh` | none | `{ refreshToken }` | `200 { accessToken, refreshToken }` (rotated — old refreshToken is now invalid) |
 | POST | `/auth/logout` | none | `{ refreshToken }` | `204` |
@@ -185,3 +185,13 @@ All outbound mail goes through the `3pandalabs/mailer` Cloudflare Worker (`POST 
 `MAILER_URL`/`MAILER_TOKEN` are deliberately **not** required at boot, same as `METRICS_TOKEN`: this app ran without any email at all until password reset landed, and a missing mailer secret must degrade rather than refuse to start and take rent collection down with it.
 
 Both are needed by the **Temporal worker** container, not just the API — the sends happen inside activities, which execute there.
+
+## Ambassador referrals (migration 0007, `src/lib/referrals`)
+
+Helpers share `?ref=CODE` links; 3PandaLabs pays them per qualified user from the admin site. The user never gets anything.
+
+- `POST /auth/signup` takes optional `ref` (A-Z0-9, 4-20) and `deviceId` (random id from the browser's localStorage). The route keyed-hashes the device id and, for a referred sign-up, the IPv4 /24 or IPv6 /48 (`X-Client-IP`, else the socket); only hashes enter the sealed workflow. The activity checks the code with `counts.3pandalabs.com/ref/check?app=nrighar` (fails open: only `{active:false}` drops it) and stores `users.ref_code` once; it is never set or changed later.
+- Flags (`users.ref_flag_reason`, flagged users never count): `same_device` (an earlier account has the same device hash), `ip_burst` (more than 10 referred sign-ups for one code from one network in 24 h: the extras), `no_real_data` (a referred, not-yet-activated owner adds a property with filler data: bad PIN code, "test"/"asdf" address).
+- `POST /properties` sets `users.activated_at` once, on the first property with real data.
+- `GET /metrics` adds top-level `referrals: [{code, signups, activated, qualified, flagged}]`; qualified = activated within 30 days of sign-up and not flagged.
+- The daily purge schedule clears `ref_net_hash` after 48 h.

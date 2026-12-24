@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FollowUs } from "@/components/FollowUs";
+import { RefCapture } from "@/components/RefCapture";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -56,6 +57,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <RefCapture />
         <div className="flex-1">{children}</div>
         <footer className="border-t border-zinc-200 px-6 py-8 dark:border-zinc-800">
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 text-sm text-zinc-500 dark:text-zinc-400">

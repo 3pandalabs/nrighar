@@ -111,11 +111,17 @@ export async function apiGetCurrentUser(): Promise<ApiUser | null> {
 export async function apiSignup(
   email: string,
   password: string,
-  role: "owner" | "tenant"
+  role: "owner" | "tenant",
+  referral: { ref?: string; deviceId?: string } = {}
 ): Promise<ApiUser> {
+  // The visitor's address, forwarded the same way as apiSendContactMessage
+  // below: the API hashes its /24 (or /48) for the referral burst check only.
+  const h = await headers();
+  const clientIp = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim();
   const res = await rawFetch("/auth/signup", {
     method: "POST",
-    body: JSON.stringify({ email, password, role }),
+    body: JSON.stringify({ email, password, role, ...referral }),
+    headers: clientIp ? { "X-Client-IP": clientIp } : {},
   });
   const data = (await parseOrThrow(res)) as { accessToken: string; refreshToken: string; user: ApiUser };
   await setTokens(data.accessToken, data.refreshToken);

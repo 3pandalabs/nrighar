@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db/index.js";
 import { env } from "../env.js";
 import { cpuPercentOfOneCore, requestsLastHour } from "../metrics/collector.js";
+import { referralMetrics } from "../lib/referrals/index.js";
 
 // Ops-only endpoint, scraped by the admin page (admin.3pandalabs.com). The
 // admin Worker calls this server-side and holds the token as a Worker secret,
@@ -72,6 +73,9 @@ export async function metricsRoutes(app: FastifyInstance) {
         (select count(*) from pg_stat_activity where datname = current_database())::int as connections
     `);
 
+    // Ambassador referrals: per-code counts only, for the admin Ambassadors tab.
+    const referrals = await referralMetrics();
+
     const c = counts.rows[0];
     const d = database.rows[0];
     const mem = process.memoryUsage();
@@ -105,6 +109,10 @@ export async function metricsRoutes(app: FastifyInstance) {
         sizePretty: d.size_pretty,
         connections: d.connections,
       },
+      // Top level, next to the shared envelope: [{code, signups, activated,
+      // qualified, flagged}]. Qualified = a property with real data within 30
+      // days of sign-up and not flagged (lib/referrals/policy.ts).
+      referrals,
     };
   });
 }

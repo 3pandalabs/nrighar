@@ -186,8 +186,18 @@ export default function PrivacyPage() {
 
       <Section id="cookies" title="9. Cookies">
         <p>
-          We use only the cookies needed to keep you signed in. They can&apos;t be read by scripts on the page, and we don&apos;t use
-          analytics, advertising or third-party tracking cookies. The mobile app keeps its sign-in tokens in your phone&apos;s secure storage.
+          We use only the cookies needed to keep you signed in, plus the referral cookie described below. Sign-in cookies can&apos;t be read
+          by scripts on the page, and we don&apos;t use analytics, advertising or third-party tracking cookies. The mobile app keeps its
+          sign-in tokens in your phone&apos;s secure storage.
+        </p>
+        <H3>Referral codes</H3>
+        <p>
+          If you open RentVault from a link that a RentVault helper shared with you, the link carries a short referral code. We keep that
+          code in one first-party cookie (<code>rv_ref</code>) for up to 30 days and, if you create an account, store it on your account so
+          we know which helper introduced you; it never changes afterwards. We count the visit on our own counter without storing your IP
+          address. To spot misuse we keep a random device identifier from your browser and, for a referred sign-up, a part of your network
+          address, only as keyed one-way hashes (the network hash is deleted after 48 hours). Helpers are paid by 3PandaLabs; you never get or
+          give anything for using a code, and we only count sign-ups per code, never telling a helper who signed up.
         </p>
       </Section>
 

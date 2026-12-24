@@ -23,6 +23,18 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+
+  // --- Ambassador referrals (migration 0007, lib/referrals) ---
+  // Code the sign-up came with: set once at POST /auth/signup, never later.
+  // The user never gets a reward for it.
+  refCode: text("ref_code"),
+  // Keyed hashes only (lib/referrals hashDevice / hashNetwork).
+  deviceHash: text("device_hash"),
+  refNetHash: text("ref_net_hash"),
+  // null = clean; same_device | ip_burst | no_real_data = never counted.
+  refFlagReason: text("ref_flag_reason"),
+  // First property added with real data; set once.
+  activatedAt: timestamp("activated_at", { withTimezone: true }),
 });
 
 // Revocable refresh tokens. Only the bcrypt hash is stored, so a DB leak alone

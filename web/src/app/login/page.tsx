@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { GradientBackdrop } from "@/components/GradientBackdrop";
 import { WordmarkName, WordmarkTag } from "@/components/Wordmark";
+import { getDeviceId } from "@/components/RefCapture";
 import { signIn, signUp } from "./actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -26,7 +27,7 @@ export default function LoginPage() {
     setError(null);
     setIsSubmitting(true);
 
-    const result = mode === "sign-up" ? await signUp(email, password, role) : await signIn(email, password);
+    const result = mode === "sign-up" ? await signUp(email, password, role, getDeviceId()) : await signIn(email, password);
 
     if (!result.ok) {
       setError(ERROR_MESSAGES[result.error] ?? "Something went wrong.");
