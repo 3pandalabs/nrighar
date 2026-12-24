@@ -8,6 +8,7 @@ import { sendMail } from "../../lib/mailer.js";
 import { buildPasswordResetEmail } from "../../lib/emails/passwordReset.js";
 import { purgeExpiredSealed } from "../vault.js";
 import { notifyNewUser } from "../../lib/newUserAlert.js";
+import { activeRefCode, clearNetworkHashes, signupReferralColumns } from "../../lib/referrals/index.js";
 
 async function issueSession(userId: string, role: "owner" | "tenant") {
   const accessToken = signAccessToken({ sub: userId, role });
@@ -39,19 +40,38 @@ async function findValidSession(refreshToken: string) {
 // identity with no profile row if the client crashed mid-flow. Fixed here;
 // kept as a raw pg transaction (bypassing Drizzle) exactly as before the
 // migration into Temporal.
-export async function signupActivity(input: { email: string; password: string; role: "owner" | "tenant" }) {
+//
+// Referral fields (lib/referrals): `ref` is the ambassador code from the link,
+// checked with the central counter here (fails open); deviceHash/netHash were
+// already keyed-hashed by the route, so no raw device id or address reaches
+// Temporal. The code is stored on the row once and never changed later.
+export async function signupActivity(input: {
+  email: string;
+  password: string;
+  role: "owner" | "tenant";
+  ref?: string | null;
+  deviceHash?: string | null;
+  netHash?: string | null;
+}) {
   const [existing] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, input.email));
   if (existing) throw ApplicationFailure.create({ type: "email_in_use", nonRetryable: true });
 
   const passwordHash = await hashPassword(input.password);
+  const refCode = input.ref ? await activeRefCode(input.ref) : null;
 
   const client = await pool.connect();
   let userId: string;
   try {
     await client.query("BEGIN");
+    const ref = await signupReferralColumns(client, {
+      refCode,
+      deviceHash: input.deviceHash ?? null,
+      netHash: input.netHash ?? null,
+    });
     const userResult = await client.query<{ id: string }>(
-      "insert into users (email, password_hash) values ($1, $2) returning id",
-      [input.email, passwordHash],
+      `insert into users (email, password_hash, ref_code, device_hash, ref_net_hash, ref_flag_reason)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [input.email, passwordHash, ref.refCode, ref.deviceHash, ref.refNetHash, ref.refFlagReason],
     );
     userId = userResult.rows[0].id;
 
@@ -126,7 +146,10 @@ export async function purgeExpiredSessionsActivity() {
   // behind (normally the api deletes them as each request finishes).
   const sealedDeleted = await purgeExpiredSealed();
   if (sealedDeleted) console.log(`purgeExpiredSessions: deleted ${sealedDeleted} expired sealed payload row(s)`);
-  return { deleted, sealedDeleted };
+  // And referral network hashes older than 48 h (they only serve a 24 h check).
+  const netHashesCleared = await clearNetworkHashes();
+  if (netHashesCleared) console.log(`purgeExpiredSessions: cleared ${netHashesCleared} referral network hash(es)`);
+  return { deleted, sealedDeleted, netHashesCleared };
 }
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;

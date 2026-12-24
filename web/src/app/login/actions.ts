@@ -1,13 +1,24 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { REF_COOKIE, cleanDeviceId, parseStoredRef } from "@/lib/referral";
 import { apiFetch, apiLogin, apiRequestPasswordReset, apiResetPassword, apiSignup, ApiError } from "@/lib/api/client";
 
 type Result = { ok: true; role: "owner" | "tenant" } | { ok: false; error: string };
 type VoidResult = { ok: true } | { ok: false; error: string };
 
-export async function signUp(email: string, password: string, role: "owner" | "tenant"): Promise<Result> {
+export async function signUp(
+  email: string,
+  password: string,
+  role: "owner" | "tenant",
+  deviceId?: string,
+): Promise<Result> {
   try {
-    const user = await apiSignup(email, password, role);
+    // Ambassador referral (lib/referral.ts): the first ?ref= code this browser
+    // saw in the last 30 days, plus its random device id. The API checks both
+    // and tags the account once; a bad value is just dropped.
+    const ref = parseStoredRef((await cookies()).get(REF_COOKIE)?.value, Date.now())?.code;
+    const user = await apiSignup(email, password, role, { ref, deviceId: cleanDeviceId(deviceId) ?? undefined });
     if (role === "tenant") {
       // Backfill the email onto tenant_profile immediately, matching the old
       // app's post-signup upsert — full profile completion happens on /tenant.

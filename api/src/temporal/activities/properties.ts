@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { ApplicationFailure } from "@temporalio/common";
 import { db, schema } from "../../db/index.js";
+import { afterPropertyAdded } from "../../lib/referrals/index.js";
 
 type PropertyBody = {
   nickname: string;
@@ -23,6 +24,8 @@ export async function createProperty(input: { ownerId: string; body: PropertyBod
     .insert(schema.properties)
     .values({ ...input.body, ownerId: input.ownerId })
     .returning();
+  // Activation (first property with real data) / no_real_data flag; lib/referrals.
+  await afterPropertyAdded(input.ownerId, row);
   return row;
 }
 

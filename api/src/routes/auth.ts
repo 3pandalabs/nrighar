@@ -2,11 +2,18 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { sendWorkflow } from "../temporal/runWorkflow.js";
+import { cleanRefCode } from "../lib/referrals/policy.js";
+import { hashDevice, hashNetwork } from "../lib/referrals/index.js";
+import { clientKey } from "../plugins/rateLimit.js";
 
 const signupBody = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   role: z.enum(["owner", "tenant"]).default("owner"),
+  // Ambassador referral (lib/referrals). Both optional and never rejected:
+  // a bad code or device id is simply dropped.
+  ref: z.string().max(64).optional(),
+  deviceId: z.string().max(128).optional(),
 });
 
 const loginBody = z.object({
@@ -25,7 +32,18 @@ const resetPasswordBody = z.object({
 
 export async function authRoutes(app: FastifyInstance) {
   app.post("/auth/signup", { schema: { body: signupBody } }, async (req, reply) => {
-    return sendWorkflow(reply, "signupWorkflow", [req.body as z.infer<typeof signupBody>], 201);
+    const { ref, deviceId, ...body } = req.body as z.infer<typeof signupBody>;
+    // Hash here, so only keyed hashes (never the device id or the address) go
+    // into the sealed workflow payload. The web Server Action forwards the
+    // visitor's address as X-Client-IP (same hint the rate limiter uses).
+    const refCode = cleanRefCode(ref);
+    const input = {
+      ...body,
+      ref: refCode,
+      deviceHash: hashDevice(deviceId),
+      netHash: refCode ? hashNetwork(clientKey(req)) : null,
+    };
+    return sendWorkflow(reply, "signupWorkflow", [input], 201);
   });
 
   app.post("/auth/login", { schema: { body: loginBody } }, async (req, reply) => {
